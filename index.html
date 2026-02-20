@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador de Contratos Jurídicos 2.4 (Com Extenso)</title>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.mask/1.14.16/jquery.mask.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+    :root { --primary: #0056b3; --secondary: #6c757d; --bg: #f4f7f6; --error: #dc3545; --success: #28a745; --surface: #ffffff; }
+    body { font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; background: var(--bg); margin: 0; display: flex; height: 100vh; overflow: hidden; color: #333; }
+
+    /* LAYOUT SPLIT */
+    .app-container { display: flex; width: 100%; height: 100%; }
+
+    /* LADO ESQUERDO: FORMULÁRIO */
+    .form-side { 
+        width: 40%; min-width: 450px; background: var(--surface); padding: 30px; 
+        box-shadow: 4px 0 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; 
+        overflow-y: auto; border-right: 1px solid #e0e0e0; z-index: 10;
+        position: relative;
+    }
+    
+    .form-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .btn-reset { background: none; border: 1px solid #ddd; color: #666; font-size: 11px; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+    .btn-reset:hover { background: #f8f9fa; color: var(--error); border-color: var(--error); }
+
+    /* BARRA DE PROGRESSO */
+    .step-indicator { display: flex; justify-content: space-between; margin-bottom: 30px; position: relative; }
+    .step-indicator::after { content:''; position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: #eee; z-index: 0; }
+    .step-item { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; cursor: default; position: relative; z-index: 1; padding-bottom: 8px; border-bottom: 2px solid transparent; transition: 0.3s; }
+    .step-item.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* STEPS ANIMATION */
+    .form-step { display: none; animation: slideIn 0.3s ease-out; }
+    .form-step.active { display: block; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+
+    /* INPUTS & UI */
+    h2 { font-size: 20px; color: #2c3e50; margin: 0 0 25px 0; display: flex; align-items: center; gap: 10px; }
+    h2::before { content: ''; display: block; width: 5px; height: 24px; background: var(--primary); border-radius: 2px; }
+    
+    h3 { font-size: 13px; color: #7f8c8d; margin: 25px 0 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+    
+    label { display: block; margin: 12px 0 5px; font-weight: 600; font-size: 12px; color: #495057; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 5px; box-sizing: border-box; font-size: 13px; transition: 0.2s; background: #fff; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(0,86,179,0.1); }
+    textarea { height: 80px; resize: vertical; line-height: 1.4; }
+
+    /* CHECKBOX LIST */
+    .checkbox-list { display: flex; flex-direction: column; gap: 12px; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #e9ecef; }
+    .checkbox-item { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; margin: 0; font-weight: normal; }
+    .checkbox-item input { width: 16px; height: 16px; margin-top: 3px; cursor: pointer; }
+    .checkbox-item span { font-size: 13px; color: #444; line-height: 1.4; }
+
+    /* DINÂMICA (PESSOAS/CLÁUSULAS) */
+    .dynamic-card { background: #fff; border: 1px solid #e0e0e0; padding: 15px; border-radius: 8px; margin-bottom: 12px; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,0.03); transition: transform 0.2s; }
+    .dynamic-card:hover { border-color: #cbd5e0; }
+    .btn-remove { position: absolute; top: 10px; right: 10px; color: #999; background: none; border: none; font-weight: bold; cursor: pointer; font-size: 18px; line-height: 1; padding: 0; }
+    .btn-remove:hover { color: var(--error); }
+
+    /* BOTÕES */
+    .nav-btns { display: flex; gap: 12px; margin-top: 35px; padding-top: 20px; border-top: 1px solid #eee; }
+    button { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; font-size: 14px; }
+    .btn-next { background: var(--primary); color: #fff; flex: 2; }
+    .btn-next:hover { background: #004494; }
+    .btn-prev { background: #e9ecef; color: #495057; flex: 1; }
+    .btn-prev:hover { background: #dde2e6; }
+    
+    .btn-add { background: #f0f7ff; color: var(--primary); width: 100%; margin-top: 10px; border: 1px dashed #bad6fa; }
+    .btn-add:hover { background: #e1effe; border-color: var(--primary); }
+    
+    .btn-pdf { background: var(--success); color: #fff; width: 100%; margin-top: 15px; box-shadow: 0 4px 6px rgba(40,167,69,0.2); }
+    .btn-pdf:hover { background: #218838; transform: translateY(-1px); }
+
+    /* GRID SYSTEM */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: 2fr 0.8fr; gap: 10px; } 
+
+    /* PREVIEW */
+    .preview-side { 
+        flex: 1; background: #525659; padding: 40px; overflow: auto; 
+        display: flex; justify-content: center; align-items: flex-start;
+    }
+    .paper { 
+        background: #fff; width: 210mm; min-width: 210mm; min-height: 297mm; 
+        padding: 25mm 25mm 30mm 25mm; box-shadow: 0 5px 30px rgba(0,0,0,0.3); 
+        box-sizing: border-box; position: relative; margin-bottom: 40px;
+    }
+    .edit-notice {
+        position: absolute; top: -35px; left: 0; right: 0; text-align: center; 
+        color: #f8f9fa; font-size: 13px; background: rgba(0,0,0,0.6); 
+        padding: 6px; border-radius: 4px; pointer-events: none;
+    }
+    .preview-content { 
+        white-space: pre-wrap; font-family: 'Times New Roman', serif; 
+        line-height: 1.6; text-align: justify; font-size: 12pt; color: #000; 
+        outline: none; overflow-wrap: break-word;
+    }
+    .preview-content:focus { background-color: #fffef0; }
+
+    /* UI Helpers */
+    .hidden { display: none !important; }
+    #save-status { font-size: 11px; color: var(--success); text-align: right; margin-top: 8px; display: none; opacity: 0.8; }
+    .tip { font-size: 10px; color: #666; margin-top: 2px; display: block; }
+    .subsection { background: #f8f9fa; padding: 10px; border: 1px dashed #ced4da; border-radius: 5px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="form-side">
+        <div class="form-header">
+            <h1 style="font-size: 16px; margin:0; color:#333;">Contrato <span style="color:var(--primary)">Pro 2.4</span></h1>
+            <button class="btn-reset" onclick="novoContrato()">↺ Limpar / Novo</button>
+        </div>
+
+        <div class="step-indicator">
+            <div id="step-tag-1" class="step-item active">1. Tipo</div>
+            <div id="step-tag-2" class="step-item">2. Partes</div>
+            <div id="step-tag-3" class="step-item">3. Imóvel</div>
+            <div id="step-tag-4" class="step-item">4. Valores</div>
+            <div id="step-tag-5" class="step-item">5. Final</div>
+        </div>
+
+        <div class="form-step active" id="step-1">
+            <h2>Configuração Inicial</h2>
+            <label>Qual o objetivo do contrato?</label>
+            <select id="tipo" onchange="configurarInterface(); atualizarDoc();">
+                <option value="compra">Compra e Venda de Imóvel</option>
+                <option value="locacao">Locação Residencial</option>
+            </select>
+            <div class="nav-btns">
+                <button class="btn-next" onclick="nextStep(2)">Começar Preenchimento</button>
+            </div>
+        </div>
+
+        <div class="form-step" id="step-2">
+            <h2 id="lbl_p1_title">Vendedores</h2>
+            <div id="container-p1"></div>
+            <button class="btn-add" onclick="addPessoa('p1')">+ Adicionar Pessoa</button>
+            
+            <hr style="border:0; border-top:1px dashed #ddd; margin: 25px 0;">
+            
+            <h2 id="lbl_p2_title">Compradores</h2>
+            <div id="container-p2"></div>
+            <button class="btn-add" onclick="addPessoa('p2')">+ Adicionar Pessoa</button>
+
+            <div class="nav-btns">
+                <button class="btn-prev" onclick="nextStep(1)">Voltar</button>
+                <button class="btn-next" onclick="nextStep(3)">Próximo</button>
+            </div>
+        </div>
+
+        <div class="form-step" id="step-3">
+            <h2>Dados do Imóvel</h2>
+            
+            <label>CEP</label>
+            <input id="cep" class="cep-mask" placeholder="00000-000" onblur="buscarCep(this.value)">
+            
+            <label>Endereço Completo</label>
+            <input id="imovel_end" oninput="atualizarDoc()" placeholder="Rua, Número, Bairro, Cidade - UF">
+            
+            <div id="campos_compra_imovel">
+                <label>Matrícula / Registro</label>
+                <input id="imovel_mat" oninput="atualizarDoc()" placeholder="Ex: Matrícula nº 12345 do CRI de...">
+                
+                <h3 style="margin-top:20px;">Confrontações / Medidas</h3>
+                <div class="grid">
+                    <input id="cf_frente" placeholder="Frente" oninput="atualizarDoc()">
+                    <input id="cf_fundo" placeholder="Fundos" oninput="atualizarDoc()">
+                    <input id="cf_dir" placeholder="Lado Dir." oninput="atualizarDoc()">
+                    <input id="cf_esq" placeholder="Lado Esq." oninput="atualizarDoc()">
+                </div>
+            </div>
+
+            <div class="nav-btns">
+                <button class="btn-prev" onclick="nextStep(2)">Voltar</button>
+                <button class="btn-next" onclick="nextStep(4)">Próximo</button>
+            </div>
+        </div>
+
+        <div class="form-step" id="step-4">
+            <h2>Valores e Condições</h2>
+
+            <div id="valores_compra">
+                <div class="grid">
+                    <div>
+                        <label>Valor Total da Venda</label>
+                        <input type="text" id="compra_valor" class="money-mask" placeholder="R$ 0,00">
+                        <span class="tip">Digite números. O extenso será automático.</span>
+                    </div>
+                    <div>
+                        <label>Forma de Pagamento</label>
+                        <select id="compra_forma" onchange="togglePagamento(true); atualizarDoc();">
+                            <option value="vista">À Vista (PIX/TED)</option>
+                            <option value="parcelado">Entrada + Parcelas</option>
+                            <option value="financiamento">Financiamento Bancário</option>
+                            <option value="outros">Outros / Personalizado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="detalhes_parcelamento" class="subsection hidden">
+                    <h3 style="margin:0 0 10px 0; border:none; color: var(--primary);">Detalhes do Parcelamento</h3>
+                    <div class="grid">
+                        <div>
+                            <label>Valor da Entrada</label>
+                            <input id="cv_entrada" class="money-mask" placeholder="R$ 0,00">
+                        </div>
+                        <div>
+                            <label>Qtd. Parcelas</label>
+                            <input id="cv_qtd_parc" type="number" placeholder="Ex: 12" oninput="atualizarDoc()">
+                        </div>
+                    </div>
+                    <div class="grid" style="margin-top:10px;">
+                        <div>
+                            <label>Valor da Parcela</label>
+                            <input id="cv_val_parc" class="money-mask" placeholder="R$ 0,00">
+                        </div>
+                        <div>
+                            <label>Vencimento 1ª Parcela</label>
+                            <input type="date" id="cv_data_parc" oninput="atualizarDoc()">
+                        </div>
+                    </div>
+                </div>
+
+                <label style="margin-top:15px;">Texto Descritivo do Pagamento</label>
+                <textarea id="compra_detalhes" placeholder="O texto será gerado automaticamente aqui." oninput="atualizarDoc()"></textarea>
+            </div>
+
+            <div id="valores_locacao" class="hidden">
+                <div class="grid">
+                    <div>
+                        <label>Valor Mensal (Aluguel)</label>
+                        <input id="loc_valor" class="money-mask" placeholder="R$ 0,00">
+                    </div>
+                    <div>
+                        <label>Dia do Vencimento</label>
+                        <select id="loc_dia_pag" onchange="atualizarDoc()">
+                            <option value="05">Dia 05</option>
+                            <option value="10">Dia 10</option>
+                            <option value="15">Dia 15</option>
+                            <option value="20">Dia 20</option>
+                            <option value="30">Dia 30</option>
+                            <option value="primeiro dia útil">1º Dia Útil</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid" style="margin-top:10px;">
+                    <div>
+                        <label>Prazo (Meses)</label>
+                        <input id="loc_prazo" type="number" value="12" oninput="atualizarDoc()">
+                    </div>
+                    <div>
+                        <label>Data de Início</label>
+                        <input type="date" id="loc_inicio" oninput="atualizarDoc()">
+                    </div>
+                </div>
+
+                <label>Garantia Locatícia</label>
+                <input id="loc_garantia" placeholder="Ex: Caução de 3 meses / Fiador" oninput="atualizarDoc()">
+            </div>
+
+            <div class="nav-btns">
+                <button class="btn-prev" onclick="nextStep(3)">Voltar</button>
+                <button class="btn-next" onclick="nextStep(5)">Próximo</button>
+            </div>
+        </div>
+
+        <div class="form-step" id="step-5">
+            <h2>Cláusulas e Finalização</h2>
+            
+            <h3>Cláusulas Padrão</h3>
+            <div id="checklist-clausulas" class="checkbox-list"></div>
+            
+            <h3>Cláusulas Extras</h3>
+            <div id="container-clausulas"></div>
+            <button class="btn-add" onclick="addClausula()">+ Adicionar Cláusula</button>
+            
+            <hr style="border:0; border-top:1px solid #eee; margin:25px 0;">
+            
+            <div class="grid">
+                <div>
+                    <label>Cidade do Foro</label>
+                    <input id="foro" placeholder="Ex: São Paulo - SP" oninput="atualizarDoc()">
+                </div>
+                <div>
+                    <label>Data da Assinatura</label>
+                    <input type="date" id="data_ass" oninput="atualizarDoc()">
+                </div>
+            </div>
+
+            <div class="nav-btns">
+                <button class="btn-prev" onclick="nextStep(4)">Voltar</button>
+                <button class="btn-pdf" onclick="gerarPDF()">📄 Baixar PDF Formatado</button>
+            </div>
+            <div id="save-status">Salvo Automaticamente</div>
+        </div>
+    </div>
+
+    <div class="preview-side">
+        <div class="paper">
+            <div class="edit-notice">Prévia Automática - Edite o texto abaixo se precisar.</div>
+            <div id="preview" class="preview-content" contenteditable="true"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- FUNÇÃO DE EXTENSO ---
+function valorPorExtenso(valor) {
+    if (!valor || valor === '0,00') return 'zero reais';
+    
+    // Limpa a string para float (ex: 1.500,00 -> 1500.00)
+    let v = parseFloat(valor.replace(/\./g, '').replace(',', '.'));
+    if (isNaN(v)) return 'valor inválido';
+
+    const unidades = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+    const dezenas = ["", "dez", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+    const onzeADezenove = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+    const centenas = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+    
+    const milhares = ["", "mil", "milhão", "bilhão", "trilhão"];
+    const milharesPlural = ["", "mil", "milhões", "bilhões", "trilhões"];
+
+    let inteiro = Math.floor(v);
+    let centavos = Math.round((v - inteiro) * 100);
+    
+    let ret = "";
+
+    function getGrupo(n) {
+        let u = n % 10;
+        let d = Math.floor((n % 100) / 10);
+        let c = Math.floor(n / 100);
+        let s = "";
+
+        if (n === 100) return "cem";
+
+        if (c > 0) {
+            s += centenas[c];
+            if (d > 0 || u > 0) s += " e ";
+        }
+
+        if (d === 1) {
+            s += onzeADezenove[u];
+        } else if (d > 1) {
+            s += dezenas[d];
+            if (u > 0) s += " e " + unidades[u];
+        } else if (u > 0) {
+            s += unidades[u];
+        }
+        return s;
+    }
+
+    // Processar inteiros
+    if (inteiro === 0) {
+        // Nada
+    } else {
+        let grupos = [];
+        let temp = inteiro;
+        while (temp > 0) {
+            grupos.push(temp % 1000);
+            temp = Math.floor(temp / 1000);
+        }
+
+        for (let i = grupos.length - 1; i >= 0; i--) {
+            let g = grupos[i];
+            if (g > 0) {
+                let ext = getGrupo(g);
+                let sulfixo = (g > 1) ? milharesPlural[i] : milhares[i];
+                
+                if (ret !== "") {
+                   // Lógica do "e" ou ","
+                   if (i === 0 && (g < 100 || g % 100 === 0)) ret += " e ";
+                   else ret += ", ";
+                }
+                
+                ret += ext + (sulfixo ? " " + sulfixo : "");
+            }
+        }
+        
+        // Ajuste de "de reais" ou "reais"
+        if (inteiro === 1) ret += " real";
+        else if (inteiro % 1000000 === 0) ret += " de reais"; // 1 milhão de reais
+        else ret += " reais";
+    }
+
+    // Processar centavos
+    if (centavos > 0) {
+        if (ret !== "") ret += " e ";
+        ret += getGrupo(centavos);
+        ret += (centavos === 1) ? " centavo" : " centavos";
+    }
+
+    return ret;
+}
+
+// --- BIBLIOTECA DE CLÁUSULAS ---
+const library = {
+    compra: [
+        { id: 'c_obj', label: 'Do Objeto (Imóvel e Medidas)', checked: true, text: "O VENDEDOR, na qualidade de legítimo proprietário, vende ao COMPRADOR o imóvel situado em: {{IMOVEL}}.\n{{MATRICULA}}\n{{CONFRONTACOES}}" },
+        { id: 'c_preco', label: 'Do Preço e Condições', checked: true, text: "Pela compra e venda, o COMPRADOR pagará ao VENDEDOR a quantia total de {{VALOR}}. O pagamento dar-se-á da seguinte forma:\n{{DETALHES_PAG}}" },
+        { id: 'c_posse', label: 'Da Posse', checked: true, text: "A posse do imóvel, livre de pessoas e coisas, será transferida ao COMPRADOR na data da assinatura deste contrato, ou mediante a quitação do valor de entrada." },
+        { id: 'c_onus', label: 'Dos Ônus e Débitos', checked: true, text: "O VENDEDOR declara que o imóvel encontra-se livre e desembaraçado de quaisquer ônus reais, judiciais ou extrajudiciais, bem como de impostos e taxas em atraso até a presente data." },
+        { id: 'c_escritura', label: 'Da Escritura Definitiva', checked: true, text: "A escritura definitiva será outorgada ao COMPRADOR após a quitação integral do preço ajustado, correndo por conta deste todas as despesas com transferência, ITBI e registro." }
+    ],
+    locacao: [
+        { id: 'l_obj', label: 'Do Objeto (Locação)', checked: true, text: "O LOCADOR cede ao LOCATÁRIO, para fins estritamente residenciais, o uso e gozo do imóvel situado em: {{IMOVEL}}. O imóvel encontra-se em estado de conservação compatível com o uso, conforme termo de vistoria anexo." },
+        { id: 'l_valor', label: 'Do Aluguel e Pagamento', checked: true, text: "O aluguel mensal ajustado é de {{VALOR}}, devendo ser pago até o dia {{DIA_PAG}} de cada mês subsequente ao vencido. O pagamento será realizado diretamente ao LOCADOR ou via depósito bancário." },
+        { id: 'l_atraso', label: 'Da Multa por Atraso', checked: true, text: "O não pagamento do aluguel no prazo estipulado sujeitará o LOCATÁRIO ao pagamento de multa de 10% (dez por cento) sobre o valor devido, acrescido de juros de mora de 1% ao mês e correção monetária." },
+        { id: 'l_prazo', label: 'Do Prazo', checked: true, text: "O prazo de locação é de {{PRAZO}} meses, iniciando-se em {{DATA_INICIO}} e terminando automaticamente ao fim do período, independentemente de notificação judicial ou extrajudicial." },
+        { id: 'l_encargos', label: 'Dos Encargos (IPTU/Condomínio)', checked: true, text: "Além do aluguel, caberá ao LOCATÁRIO o pagamento de todas as despesas ordinárias de condomínio, consumo de água, luz, gás e IPTU que incidirem sobre o imóvel durante o período de locação." },
+        { id: 'l_benf', label: 'Das Benfeitorias', checked: true, text: "Nenhuma obra ou modificação poderá ser realizada no imóvel sem prévia autorização por escrito do LOCADOR. As benfeitorias autorizadas serão incorporadas ao imóvel, sem direito a indenização ou retenção." },
+        { id: 'l_garantia', label: 'Da Garantia', checked: true, text: "Como garantia das obrigações assumidas neste contrato, apresenta-se: {{GARANTIA}}." },
+        { id: 'l_rescisao', label: 'Da Rescisão', checked: true, text: "Fica estipulada a multa equivalente a 03 (três) aluguéis vigentes, reduzida proporcionalmente ao tempo restante do contrato, para a parte que infringir qualquer cláusula deste instrumento ou rescindir o contrato antes do prazo." }
+    ]
+};
+
+// --- INICIALIZAÇÃO ---
+$(document).ready(function(){
+    $('.money-mask').mask('#.##0,00', {
+        reverse: true,
+        onChange: function(value, e) {
+            atualizarDoc();
+        }
+    });
+
+    $('.cep-mask').mask('00000-000');
+    
+    var docOptions = {
+        onKeyPress: function (cpf, ev, el, op) {
+            var masks = ['000.000.000-000', '00.000.000/0000-00'];
+            $('.cpf-mask').mask((cpf.length > 14) ? masks[1] : masks[0], op);
+        }
+    }
+    $('.cpf-mask').mask('000.000.000-009', docOptions);
+
+    recuperarDados();
+    
+    if($('#container-p1').is(':empty')) addPessoa('p1');
+    if($('#container-p2').is(':empty')) addPessoa('p2');
+
+    configurarInterface();
+    togglePagamento(false); 
+    atualizarDoc();
+    
+    setInterval(salvarDados, 3000);
+});
+
+function configurarInterface() {
+    let tipo = $('#tipo').val();
+    if(tipo === 'compra') {
+        $('#lbl_p1_title').text("Vendedores");
+        $('#lbl_p2_title').text("Compradores");
+        $('#campos_compra_imovel').show();
+        $('#valores_compra').show();
+        $('#valores_locacao').addClass('hidden');
+    } else {
+        $('#lbl_p1_title').text("Locadores");
+        $('#lbl_p2_title').text("Locatários");
+        $('#campos_compra_imovel').hide();
+        $('#valores_compra').hide();
+        $('#valores_locacao').removeClass('hidden');
+    }
+    atualizarChecklist();
+}
+
+function togglePagamento(forceClear = false) {
+    let forma = $('#compra_forma').val();
+    
+    if(forma === 'parcelado') {
+        $('#detalhes_parcelamento').removeClass('hidden').slideDown();
+    } else {
+        $('#detalhes_parcelamento').slideUp();
+    }
+
+    if(forceClear) {
+        $('#compra_detalhes').val('');
+    }
+}
+
+function nextStep(step) {
+    $('.form-step').removeClass('active');
+    $('.step-item').removeClass('active');
+    $('#step-' + step).addClass('active');
+    for(let i=1; i<=step; i++) { $('#step-tag-' + i).addClass('active'); }
+}
+
+function buscarCep(cep) {
+    cep = cep.replace(/\D/g, '');
+    if (cep.length === 8) {
+        $.getJSON(`https://viacep.com.br/ws/${cep}/json/`, function(data) {
+            if (!data.erro) {
+                let atual = $('#imovel_end').val();
+                if(!atual) {
+                    $('#imovel_end').val(`${data.logradouro}, Nº , ${data.bairro}, ${data.localidade}-${data.uf}`).focus();
+                    atualizarDoc();
+                }
+            }
+        });
+    }
+}
+
+function novoContrato() {
+    if(confirm("Tem certeza? Isso apagará todos os dados.")) {
+        localStorage.removeItem('contrato_pro_db_v24');
+        location.reload();
+    }
+}
+
+function atualizarChecklist() {
+    let tipo = $('#tipo').val();
+    let itens = library[tipo];
+    let html = '';
+    itens.forEach((item, i) => {
+        html += `<label class="checkbox-item">
+                    <input type="checkbox" value="${i}" ${item.checked ? 'checked' : ''} onchange="atualizarDoc()">
+                    <span>${item.label}</span>
+                 </label>`;
+    });
+    $('#checklist-clausulas').html(html);
+}
+
+// --- PESSOAS ---
+function addPessoa(grupo) {
+    let id = Date.now() + Math.random().toString(16).slice(2);
+    let html = `
+    <div class="dynamic-card" id="card-${id}">
+        <button class="btn-remove" onclick="removeEl('card-${id}')" title="Remover">×</button>
+        <label style="margin-top:0">Nome Completo</label>
+        <input class="p-nome" oninput="atualizarDoc()">
+        <div class="grid" style="margin-top:5px;">
+            <div><label>Nacionalidade</label><input class="p-nac" value="brasileiro(a)" oninput="atualizarDoc()"></div>
+            <div><label>Estado Civil</label><input class="p-ec" placeholder="Ex: Casado(a)" oninput="atualizarDoc()"></div>
+        </div>
+        <div class="grid" style="margin-top:5px;">
+            <div><label>Profissão</label><input class="p-prof" oninput="atualizarDoc()"></div>
+            <div><label>RG</label><input class="p-rg" oninput="atualizarDoc()"></div>
+        </div>
+        <div><label>CPF/CNPJ</label><input class="p-doc cpf-mask" oninput="atualizarDoc()"></div>
+        <h3 style="margin: 15px 0 5px 0; border:none; font-size:11px;">Endereço Residencial</h3>
+        <div class="grid-4">
+            <div><input class="p-rua" placeholder="Logradouro" oninput="atualizarDoc()"></div>
+            <div><input class="p-num" placeholder="Nº" oninput="atualizarDoc()"></div>
+        </div>
+        <div class="grid" style="margin-top:5px;">
+            <div><input class="p-bairro" placeholder="Bairro" oninput="atualizarDoc()"></div>
+            <div><input class="p-cidade" placeholder="Cidade - UF" oninput="atualizarDoc()"></div>
+        </div>
+    </div>`;
+    $(`#container-${grupo}`).append(html);
+}
+
+function addClausula() {
+    let id = Date.now();
+    let html = `
+    <div class="dynamic-card" id="cl-${id}">
+        <button class="btn-remove" onclick="removeEl('cl-${id}')">×</button>
+        <input class="cl-titulo" placeholder="Título da Cláusula" style="font-weight:bold; margin-bottom:10px;" oninput="atualizarDoc()">
+        <textarea class="cl-txt" placeholder="Descreva a regra..." oninput="atualizarDoc()"></textarea>
+    </div>`;
+    $('#container-clausulas').append(html);
+}
+
+function removeEl(id) { $('#'+id).remove(); atualizarDoc(); }
+
+// --- GERADOR DE TEXTO ---
+const ordinais = ["PRIMEIRA", "SEGUNDA", "TERCEIRA", "QUARTA", "QUINTA", "SEXTA", "SÉTIMA", "OITAVA", "NONA", "DÉCIMA", "DÉCIMA PRIMEIRA", "DÉCIMA SEGUNDA"];
+
+function getPessoasTexto(grupo) {
+    let parts = [];
+    $(`#container-${grupo} .dynamic-card`).each(function(){
+        let n = $(this).find('.p-nome').val();
+        let nac = $(this).find('.p-nac').val();
+        let ec = $(this).find('.p-ec').val();
+        let prof = $(this).find('.p-prof').val();
+        let doc = $(this).find('.p-doc').val();
+        let rg = $(this).find('.p-rg').val();
+        let rua = $(this).find('.p-rua').val();
+        let num = $(this).find('.p-num').val();
+        let bairro = $(this).find('.p-bairro').val();
+        let cidade = $(this).find('.p-cidade').val();
+        
+        if(!n) return;
+        let txt = `**${n.toUpperCase()}**`;
+        if(nac) txt += `, ${nac}`;
+        if(ec) txt += `, ${ec}`;
+        if(prof) txt += `, ${prof}`;
+        if(rg) txt += `, portador(a) do RG nº ${rg}`;
+        if(doc) txt += `, inscrito(a) no CPF/CNPJ sob nº ${doc}`;
+        let endCompleto = "";
+        if(rua) endCompleto += `${rua}`;
+        if(num) endCompleto += `, nº ${num}`;
+        if(bairro) endCompleto += `, Bairro ${bairro}`;
+        if(cidade) endCompleto += `, em ${cidade}`;
+        if(endCompleto) txt += `, residente e domiciliado(a) em ${endCompleto}`;
+        else txt += `, residente e domiciliado(a) em (Endereço não informado)`;
+        parts.push(txt);
+    });
+    return parts.length > 0 ? parts.join('; e ') : "(Nome e dados completos)";
+}
+
+function getAssinaturas(grupo, papelSingular) {
+    let html = "";
+
+    $(`#container-${grupo} .dynamic-card`).each(function () {
+        let nome = $(this).find('.p-nome').val();
+        if (!nome) return;
+
+        html += `
+___________________________________________
+${nome.toUpperCase()}
+${papelSingular}
+
+`;
+    });
+
+    return html;
+}
+
+
+function dataExtenso(data) {
+    if(!data) return "___/___/____";
+    let d = new Date(data);
+    d.setMinutes(d.getMinutes() + d.getTimezoneOffset());
+    let dia = d.getDate();
+    let mes = d.toLocaleString('pt-BR', {month:'long'});
+    let ano = d.getFullYear();
+    return `${dia} de ${mes} de ${ano}`;
+}
+
+// FORMATADOR DE MOEDA COM EXTENSO
+function fmtMoeda(valStr) {
+    if(!valStr || valStr === "0,00" || valStr === "") return "R$ 0,00 (zero reais)";
+    let extenso = valorPorExtenso(valStr);
+    return `R$ ${valStr} (${extenso})`;
+}
+
+function atualizarDoc() {
+    if ($("#preview").is(":focus")) return;
+
+    let tipo = $('#tipo').val();
+    let isCompra = tipo === 'compra';
+    
+    // Header
+    let titulo = isCompra ? "CONTRATO PARTICULAR DE COMPRA E VENDA DE IMÓVEL" : "CONTRATO DE LOCAÇÃO DE IMÓVEL RESIDENCIAL";
+    let p1_label = isCompra ? 'VENDEDOR(ES)' : 'LOCADOR(ES)';
+    let p2_label = isCompra ? 'COMPRADOR(ES)' : 'LOCATÁRIO(S)';
+    
+    let txt = `${titulo}\n\n`;
+    txt += `Pelo presente instrumento particular, de um lado:\n\n${p1_label}: ${getPessoasTexto('p1')}.\n\n`;
+    txt += `E de outro lado:\n\n${p2_label}: ${getPessoasTexto('p2')}.\n\n`;
+    txt += `Têm, entre si, justo e contratado o que se segue:\n\n`;
+
+    // Variáveis
+    let imovel = $('#imovel_end').val() || "(Endereço Completo)";
+    let matricula = "", conf = "";
+    let valorFinal = "", forma = "", detalhes = "";
+    
+    if(isCompra) {
+        matricula = $('#imovel_mat').val() ? `Matrícula: ${$('#imovel_mat').val()}.` : "";
+        let cFrente = $('#cf_frente').val();
+        if(cFrente) {
+            conf = `Medidas/Confrontações: Frente: ${$('#cf_frente').val()}; Fundos: ${$('#cf_fundo').val()}; Dir: ${$('#cf_dir').val()}; Esq: ${$('#cf_esq').val()}.`;
+        }
+        
+        // Aplica formatação com extenso no valor total
+        valorFinal = fmtMoeda($('#compra_valor').val());
+
+        let tipoPag = $('#compra_forma').val();
+        let txtArea = $('#compra_detalhes');
+        
+        // --- LÓGICA DE PAGAMENTO ---
+        if(tipoPag === 'parcelado') {
+            let entStr = $('#cv_entrada').val();
+            let valPStr = $('#cv_val_parc').val();
+            
+            let entFmt = fmtMoeda(entStr);
+            let valPFmt = fmtMoeda(valPStr);
+            let qtd = $('#cv_qtd_parc').val() || "X";
+            let datP = dataExtenso($('#cv_data_parc').val());
+            
+            let autoTxt = `Uma entrada no valor de ${entFmt}, paga no ato da assinatura deste contrato; e o saldo restante dividido em ${qtd} parcelas mensais e consecutivas de ${valPFmt}, vencendo a primeira em ${datP}.`;
+            
+            let atual = txtArea.val();
+            if(!atual || atual.includes("vista") || atual.includes("entrada")) {
+                txtArea.val(autoTxt);
+            }
+            
+            detalhes = txtArea.val();
+            forma = "Entrada + Parcelamento";
+            
+        } else if (tipoPag === 'vista') {
+            let autoTxt = "Pagamento integral à vista, via PIX ou TED, no ato da assinatura deste instrumento.";
+            let atual = txtArea.val();
+            if(!atual || atual.includes("parcelas") || atual.includes("entrada")) {
+                txtArea.val(autoTxt);
+            }
+            detalhes = txtArea.val();
+            forma = "À Vista";
+        } else {
+            detalhes = txtArea.val() || "A combinar.";
+            forma = "A definir";
+        }
+    } else {
+        valorFinal = fmtMoeda($('#loc_valor').val());
+    }
+
+    // Processamento das Cláusulas
+    let contador = 0;
+    $('#checklist-clausulas input:checked').each(function(){
+        let idx = $(this).val();
+        let item = library[tipo][idx];
+        let ordinal = ordinais[contador] || (contador+1)+"ª";
+        
+        let conteudo = item.text
+            .replace('{{IMOVEL}}', imovel)
+            .replace('{{MATRICULA}}', matricula)
+            .replace('{{CONFRONTACOES}}', conf)
+            .replace('{{VALOR}}', valorFinal) // Valor com extenso aqui
+            .replace('{{FORMA_PAG}}', forma)
+            .replace('{{DETALHES_PAG}}', detalhes)
+            .replace('{{DIA_PAG}}', $('#loc_dia_pag').val())
+            .replace('{{PRAZO}}', $('#loc_prazo').val())
+            .replace('{{DATA_INICIO}}', dataExtenso($('#loc_inicio').val()))
+            .replace('{{GARANTIA}}', $('#loc_garantia').val() || "A definir");
+        
+        conteudo = conteudo.replace(/^\s*[\r\n]/gm, "");
+        txt += `CLÁUSULA ${ordinal} - ${item.label.split('(')[0].trim().toUpperCase()}\n\n${conteudo}\n\n`;
+
+        contador++;
+    });
+
+    // Extras e Foro
+    $('#container-clausulas .dynamic-card').each(function(){
+        let t = $(this).find('.cl-titulo').val();
+        let c = $(this).find('.cl-txt').val();
+        if(c) {
+            let ordinal = ordinais[contador] || (contador+1)+"ª";
+            txt += `CLÁUSULA ${ordinal} - ${t ? t.toUpperCase() : "DISPOSIÇÕES GERAIS"}\n${c}\n\n`;
+            contador++;
+        }
+    });
+
+    let foro = $('#foro').val() || "___________";
+    let ordinalForo = ordinais[contador] || (contador+1)+"ª";
+    txt += `CLÁUSULA ${ordinalForo} - DO FORO\nFica eleito o foro da Comarca de ${foro} para dirimir quaisquer dúvidas oriundas deste contrato.\n\n`;
+    
+    let dataAss = dataExtenso($('#data_ass').val());
+   txt += `E, por estarem assim justos e contratados, assinam o presente em 02 (duas) vias.\n\n${foro}, ${dataAss}.\n\n`;
+txt += `[[ASSINATURAS]]\n\n`;
+
+
+if (isCompra) {
+    txt += getAssinaturas('p1', 'VENDEDOR');
+    txt += "\n";
+    txt += getAssinaturas('p2', 'COMPRADOR');
+} else {
+    txt += getAssinaturas('p1', 'LOCADOR');
+    txt += "\n";
+    txt += getAssinaturas('p2', 'LOCATÁRIO');
+}
+
+txt += `\n\nTestemunhas:\n\n1. _______________________________\n   CPF:\n\n2. _______________________________\n   CPF:`;
+
+
+    $('#preview').text(txt.replace(/\*\*/g, ''));
+}
+
+// --- SAVE / LOAD ---
+function salvarDados() {
+    let p1 = [], p2 = [], cls = [];
+    const getP = (el) => ({
+        n: $(el).find('.p-nome').val(),
+        nac: $(el).find('.p-nac').val(),
+        ec: $(el).find('.p-ec').val(),
+        pr: $(el).find('.p-prof').val(),
+        rg: $(el).find('.p-rg').val(),
+        doc: $(el).find('.p-doc').val(),
+        rua: $(el).find('.p-rua').val(),
+        num: $(el).find('.p-num').val(),
+        bairro: $(el).find('.p-bairro').val(),
+        cid: $(el).find('.p-cidade').val()
+    });
+    $('#container-p1 .dynamic-card').each(function(){ p1.push(getP(this)); });
+    $('#container-p2 .dynamic-card').each(function(){ p2.push(getP(this)); });
+    
+    let chk = [];
+    $('#checklist-clausulas input:checked').each(function(){ chk.push($(this).val()); });
+
+    $('#container-clausulas .dynamic-card').each(function(){
+        cls.push({ t: $(this).find('.cl-titulo').val(), c: $(this).find('.cl-txt').val() });
+    });
+
+    let dados = {
+        tipo: $('#tipo').val(),
+        imovel: {
+            cep: $('#cep').val(),
+            end: $('#imovel_end').val(),
+            mat: $('#imovel_mat').val(),
+            cf: [$('#cf_frente').val(), $('#cf_fundo').val(), $('#cf_dir').val(), $('#cf_esq').val()]
+        },
+        valores: {
+            c_val: $('#compra_valor').val(),
+            c_forma: $('#compra_forma').val(),
+            c_det: $('#compra_detalhes').val(),
+            cv_ent: $('#cv_entrada').val(),
+            cv_qtd: $('#cv_qtd_parc').val(),
+            cv_vparc: $('#cv_val_parc').val(),
+            cv_dparc: $('#cv_data_parc').val(),
+            l_val: $('#loc_valor').val(),
+            l_dia: $('#loc_dia_pag').val(),
+            l_prazo: $('#loc_prazo').val(),
+            l_ini: $('#loc_inicio').val(),
+            l_gar: $('#loc_garantia').val()
+        },
+        final: { foro: $('#foro').val(), data: $('#data_ass').val() },
+        p1: p1, p2: p2, chk: chk, cls: cls
+    };
+    
+    localStorage.setItem('contrato_pro_db_v24', JSON.stringify(dados));
+    $('#save-status').fadeIn().delay(1000).fadeOut();
+}
+
+function recuperarDados() {
+    let d = JSON.parse(localStorage.getItem('contrato_pro_db_v24'));
+    if(!d) return;
+
+    $('#tipo').val(d.tipo);
+    $('#cep').val(d.imovel.cep);
+    $('#imovel_end').val(d.imovel.end);
+    $('#imovel_mat').val(d.imovel.mat);
+    if(d.imovel.cf) {
+        $('#cf_frente').val(d.imovel.cf[0]);
+        $('#cf_fundo').val(d.imovel.cf[1]);
+        $('#cf_dir').val(d.imovel.cf[2]);
+        $('#cf_esq').val(d.imovel.cf[3]);
+    }
+    
+    $('#compra_valor').val(d.valores.c_val);
+    $('#compra_forma').val(d.valores.c_forma);
+    $('#compra_detalhes').val(d.valores.c_det);
+    $('#cv_entrada').val(d.valores.cv_ent);
+    $('#cv_qtd_parc').val(d.valores.cv_qtd);
+    $('#cv_val_parc').val(d.valores.cv_vparc);
+    $('#cv_data_parc').val(d.valores.cv_dparc);
+
+    $('#loc_valor').val(d.valores.l_val);
+    $('#loc_dia_pag').val(d.valores.l_dia);
+    $('#loc_prazo').val(d.valores.l_prazo);
+    $('#loc_inicio').val(d.valores.l_ini);
+    $('#loc_garantia').val(d.valores.l_gar);
+    
+    $('#foro').val(d.final.foro);
+    $('#data_ass').val(d.final.data);
+
+    if(d.p1) d.p1.forEach(p => preencherPessoa('p1', p));
+    if(d.p2) d.p2.forEach(p => preencherPessoa('p2', p));
+
+    if(d.cls) {
+        d.cls.forEach(cl => {
+            addClausula();
+            let el = $('#container-clausulas .dynamic-card').last();
+            el.find('.cl-titulo').val(cl.t);
+            el.find('.cl-txt').val(cl.c);
+        });
+    }
+
+    setTimeout(() => {
+        if(d.chk) {
+            $('#checklist-clausulas input').prop('checked', false);
+            d.chk.forEach(v => $(`#checklist-clausulas input[value="${v}"]`).prop('checked', true));
+        }
+        togglePagamento(false);
+        atualizarDoc();
+    }, 200);
+}
+
+function preencherPessoa(grupo, dados) {
+    addPessoa(grupo);
+    let el = $(`#container-${grupo} .dynamic-card`).last();
+    el.find('.p-nome').val(dados.n);
+    el.find('.p-nac').val(dados.nac);
+    el.find('.p-ec').val(dados.ec);
+    el.find('.p-prof').val(dados.pr);
+    el.find('.p-rg').val(dados.rg);
+    el.find('.p-doc').val(dados.doc);
+    el.find('.p-rua').val(dados.rua || dados.end);
+    el.find('.p-num').val(dados.num);
+    el.find('.p-bairro').val(dados.bairro);
+    el.find('.p-cidade').val(dados.cid);
+}
+
+// --- PDF GENERATOR (VERSÃO DEFINITIVA V3) ---
+async function gerarPDF() {
+ const { jsPDF } = window.jspdf;
+
+    const doc = new jsPDF({
+        orientation: "p",
+        unit: "mm",
+        format: "a4"
+    });
+
+    // =============================
+    // CONFIGURAÇÕES DE PÁGINA
+    // =============================
+    const marginLeft = 25;
+    const marginRight = 25;
+    const marginTop = 25;
+    const marginBottom = 30;
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const usableWidth = pageWidth - marginLeft - marginRight;
+
+    let cursorY = marginTop;
+
+    doc.setFontSize(12);
+
+    const texto = document.getElementById("preview").innerText;
+    const linhas = texto.split("\n");
+
+    const termosNegrito = [
+        "VENDEDOR", "VENDEDOR(ES)",
+        "COMPRADOR", "COMPRADOR(ES)",
+        "LOCADOR", "LOCADOR(ES)",
+        "LOCATÁRIO", "LOCATÁRIO(S)"
+    ];
+
+    function linhaTemTermoNegrito(linha) {
+        return termosNegrito.some(t => linha.includes(t));
+    }
+
+    linhas.forEach(linha => {
+        // =============================
+// QUEBRA DE PÁGINA PARA ASSINATURAS
+// =============================
+if (linha.includes('[[ASSINATURAS]]')) {
+    doc.addPage();
+    cursorY = marginTop;
+    return;
+}
+
+        if (!linha.trim()) {
+            cursorY += 6;
+            return;
+        }
+
+        if (cursorY + 7 > pageHeight - marginBottom) {
+            doc.addPage();
+            cursorY = marginTop;
+        }
+
+        // =============================
+        // CLÁUSULAS
+        // =============================
+        if (linha.startsWith("CLÁUSULA")) {
+
+    const tituloLinhas = doc.splitTextToSize(linha, usableWidth).length;
+
+    // Altura real do título (sem gordura)
+    const alturaTitulo = tituloLinhas * 8;
+
+    // Espaço mínimo para evitar quebra feia
+    const alturaMinTexto = 2 * 7;
+
+    const espacoNecessario = alturaTitulo + alturaMinTexto;
+
+    if (cursorY + espacoNecessario > pageHeight - marginBottom) {
+        doc.addPage();
+        cursorY = marginTop;
+    }
+
+    doc.setFont("Times", "Bold");
+    const l = doc.splitTextToSize(linha, usableWidth);
+    doc.text(l, marginLeft, cursorY);
+
+    // Espaçamento IDEAL entre título e texto
+    cursorY += alturaTitulo + 1;
+
+    doc.setFont("Times", "Normal");
+    return;
+}
+
+
+        // =============================
+        // LINHAS DE ASSINATURA
+        // =============================
+        if (linha.startsWith("_____")) {
+            doc.setFont("Times", "Normal");
+            doc.text(linha, marginLeft, cursorY);
+            cursorY += 8;
+            return;
+        }
+
+        // =============================
+        // PAPEL (VENDEDOR / COMPRADOR ETC)
+        // =============================
+        if (termosNegrito.includes(linha.trim())) {
+            doc.setFont("Times", "Bold");
+            doc.text(linha, marginLeft, cursorY);
+            cursorY += 7;
+            doc.setFont("Times", "Normal");
+            return;
+        }
+
+        // =============================
+        // PARÁGRAFOS COM NOMES
+        // =============================
+        if (linhaTemTermoNegrito(linha)) {
+            let x = marginLeft;
+
+            let nomeParte = "";
+            const matchNome = linha.match(/:\s*([^,]+)/);
+            if (matchNome) nomeParte = matchNome[1].trim();
+
+            const palavras = linha.split(" ");
+
+            palavras.forEach(palavra => {
+                const limpar = palavra.replace(/[.,;]/g, "");
+
+                const isBold =
+                    termosNegrito.includes(limpar) ||
+                    (nomeParte && nomeParte.includes(limpar));
+
+                doc.setFont("Times", isBold ? "Bold" : "Normal");
+
+                const largura = doc.getTextWidth(palavra + " ");
+
+                if (x + largura > pageWidth - marginRight) {
+                    cursorY += 7;
+                    x = marginLeft;
+                }
+
+                doc.text(palavra + " ", x, cursorY);
+                x += largura;
+            });
+
+            cursorY += 7;
+            doc.setFont("Times", "Normal");
+            return;
+        }
+
+        // =============================
+        // TEXTO NORMAL
+        // =============================
+        const l = doc.splitTextToSize(linha, usableWidth);
+        doc.setFont("Times", "Normal");
+        doc.text(l, marginLeft, cursorY);
+        cursorY += l.length * 7;
+    });
+
+    // =============================
+    // NUMERAÇÃO DE PÁGINAS
+    // =============================
+    const total = doc.getNumberOfPages();
+    for (let i = 1; i <= total; i++) {
+        doc.setPage(i);
+        doc.setFontSize(9);
+        doc.text(`- Pág. ${i} -`, pageWidth / 2, pageHeight - 15, { align: "center" });
+    }
+
+    doc.save("contrato.pdf");
+}
+
+</script>
+</body>
+</html>
